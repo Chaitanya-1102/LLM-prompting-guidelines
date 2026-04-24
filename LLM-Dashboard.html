@@ -1,0 +1,2100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Practical Dashboard for LLMs · Chaitanya Kulkarni</title>
+<meta name="description" content="How LLMs actually work, why they fail, and how to build reliable systems around them. A field guide for product and operations people.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=Geist:wght@300..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --paper: #F5F1EA;
+  --paper-deep: #EDE7DA;
+  --ink: #1C1B18;
+  --ink-muted: #504C44;
+  --ink-soft: #7A756B;
+  --rule: #D6CFBF;
+  --rule-soft: #E3DDCD;
+  --accent: #9D3D1C;
+  --accent-soft: #C6562F;
+  --highlight: #E8D9B8;
+  --callout: #F0E6D0;
+  --code-bg: #1C1B18;
+  --code-ink: #F5F1EA;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Geist', -apple-system, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.65;
+  font-size: 17px;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(157, 61, 28, 0.025) 0%, transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(28, 27, 24, 0.02) 0%, transparent 50%);
+  background-attachment: fixed;
+}
+
+::selection { background: var(--accent); color: var(--paper); }
+
+/* ======================================================
+   LAYOUT
+   ====================================================== */
+.wrap {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 3.5rem 2rem 6rem;
+}
+
+@media (max-width: 640px) {
+  .wrap { padding: 2rem 1.25rem 4rem; }
+  body { font-size: 16px; }
+}
+
+/* ======================================================
+   TYPOGRAPHY
+   ====================================================== */
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+h1 {
+  font-size: clamp(2.8rem, 7vw, 4.4rem);
+  font-weight: 400;
+  font-variation-settings: "opsz" 144, "SOFT" 30, "WONK" 1;
+  line-height: 1;
+}
+
+h2 {
+  font-size: clamp(1.6rem, 3.5vw, 2.1rem);
+  font-variation-settings: "opsz" 80, "SOFT" 20;
+  font-weight: 450;
+}
+
+h3 {
+  font-size: 1.3rem;
+  font-variation-settings: "opsz" 40;
+  font-weight: 500;
+  margin-bottom: 0.6rem;
+  color: var(--ink);
+}
+
+h4 {
+  font-size: 1.05rem;
+  font-family: 'Geist', sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  margin-bottom: 0.4rem;
+}
+
+p { margin-bottom: 1rem; color: var(--ink); }
+p + p { margin-top: 0; }
+
+strong { font-weight: 600; color: var(--ink); }
+em { font-style: italic; color: var(--ink-muted); }
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(157, 61, 28, 0.3);
+  transition: all 0.2s ease;
+}
+a:hover { border-bottom-color: var(--accent); background: rgba(157, 61, 28, 0.05); }
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+  background: var(--paper-deep);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  color: var(--ink);
+  border: 1px solid var(--rule-soft);
+}
+
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82em;
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+/* ======================================================
+   HEADER / HERO
+   ====================================================== */
+.masthead {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 2.5rem;
+  margin-bottom: 3rem;
+  position: relative;
+}
+
+.eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--ink-soft);
+  margin-bottom: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.hero-subtitle {
+  font-family: 'Fraunces', serif;
+  font-weight: 300;
+  font-style: italic;
+  font-size: clamp(1.2rem, 2.5vw, 1.4rem);
+  color: var(--ink-muted);
+  margin-top: 1.2rem;
+  max-width: 42ch;
+  font-variation-settings: "opsz" 48, "SOFT" 50;
+}
+
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px dashed var(--rule);
+}
+
+.byline span::before {
+  content: "◆";
+  color: var(--accent);
+  margin-right: 0.5rem;
+  font-size: 0.6em;
+  vertical-align: middle;
+}
+
+/* ======================================================
+   TABLE OF CONTENTS
+   ====================================================== */
+.toc {
+  background: var(--paper-deep);
+  border: 1px solid var(--rule);
+  padding: 1.75rem 2rem;
+  margin-bottom: 3.5rem;
+  position: relative;
+}
+
+.toc::before {
+  content: "01–07";
+  position: absolute;
+  top: -0.6rem;
+  left: 1.5rem;
+  background: var(--paper);
+  padding: 0 0.75rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+}
+
+.toc-title {
+  font-family: 'Fraunces', serif;
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+  margin-bottom: 1rem;
+  font-weight: 400;
+}
+
+.toc ol {
+  list-style: none;
+  counter-reset: toc-counter;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.5rem 1.5rem;
+}
+
+.toc li {
+  counter-increment: toc-counter;
+  padding: 0.35rem 0;
+  border-bottom: 1px dotted var(--rule);
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.toc li::before {
+  content: counter(toc-counter, decimal-leading-zero);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--accent);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.toc a {
+  border-bottom: none;
+  color: var(--ink);
+  font-size: 0.92rem;
+  flex: 1;
+}
+.toc a:hover { color: var(--accent); background: transparent; }
+
+/* ======================================================
+   COLLAPSIBLE SECTION (<details>)
+   ====================================================== */
+details {
+  border-top: 1px solid var(--rule);
+  padding: 2.5rem 0 2rem;
+  margin: 0;
+}
+
+details[open] { padding-bottom: 3rem; }
+
+details:last-of-type { border-bottom: 1px solid var(--rule); }
+
+summary {
+  list-style: none;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 1.25rem;
+  padding: 0.5rem 0;
+  user-select: none;
+}
+
+summary::-webkit-details-marker { display: none; }
+summary::marker { content: ""; }
+
+.sec-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+
+.sec-title {
+  font-family: 'Fraunces', serif;
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  font-weight: 450;
+  font-variation-settings: "opsz" 72, "SOFT" 30;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.sec-arrow {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent);
+  font-size: 0.9rem;
+  transition: transform 0.25s ease;
+  font-weight: 500;
+  padding-top: 0.3rem;
+}
+
+details[open] .sec-arrow { transform: rotate(180deg); }
+
+summary:hover .sec-title { color: var(--accent); }
+summary:hover { outline: none; }
+
+.sec-body {
+  padding-top: 1.75rem;
+  margin-left: 0;
+}
+
+.sec-body p, .sec-body li {
+  color: var(--ink);
+}
+
+/* Staggered reveal when opened */
+details[open] .sec-body > * {
+  animation: fadeUp 0.4s ease-out backwards;
+}
+details[open] .sec-body > *:nth-child(1) { animation-delay: 0.02s; }
+details[open] .sec-body > *:nth-child(2) { animation-delay: 0.05s; }
+details[open] .sec-body > *:nth-child(3) { animation-delay: 0.08s; }
+details[open] .sec-body > *:nth-child(4) { animation-delay: 0.11s; }
+details[open] .sec-body > *:nth-child(5) { animation-delay: 0.14s; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ======================================================
+   CONTENT COMPONENTS
+   ====================================================== */
+.lede {
+  font-family: 'Fraunces', serif;
+  font-weight: 350;
+  font-size: 1.18rem;
+  line-height: 1.55;
+  color: var(--ink-muted);
+  border-left: 2px solid var(--accent);
+  padding-left: 1.25rem;
+  margin: 1.25rem 0 2rem;
+  font-variation-settings: "opsz" 48, "SOFT" 40;
+  font-style: italic;
+}
+
+.sub-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+  font-weight: 600;
+  margin: 2rem 0 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sub-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+
+ul, ol {
+  margin: 0.5rem 0 1.25rem 1.25rem;
+}
+
+ul li, ol li {
+  margin-bottom: 0.55rem;
+  padding-left: 0.3rem;
+}
+
+ul li::marker { color: var(--accent); content: "▸  "; }
+ol li::marker { color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: 0.85em; }
+
+.clean-list { list-style: none; margin-left: 0; }
+.clean-list li { padding-left: 0; display: flex; gap: 0.6rem; align-items: baseline; }
+.clean-list li::before {
+  content: "–";
+  color: var(--accent);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.clean-list li::marker { content: ""; }
+
+/* ======================================================
+   TIMELINE
+   ====================================================== */
+.timeline {
+  position: relative;
+  padding: 1rem 0 0.5rem 0;
+  margin: 1.5rem 0 2rem;
+}
+
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 9ch;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+}
+
+.t-event {
+  display: grid;
+  grid-template-columns: 9ch 1fr;
+  gap: 1.5rem;
+  padding: 0.65rem 0;
+  position: relative;
+  align-items: start;
+}
+
+.t-year {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--accent);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding-top: 0.15rem;
+  position: relative;
+}
+
+.t-year::after {
+  content: "●";
+  position: absolute;
+  right: -0.6ch;
+  top: 0.15rem;
+  color: var(--accent);
+  font-size: 0.7em;
+  background: var(--paper);
+  width: 1.2ch;
+  text-align: center;
+}
+
+.t-body strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  margin-bottom: 0.1rem;
+}
+
+.t-body span {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+  display: block;
+}
+
+/* ======================================================
+   MODEL CARDS (players)
+   ====================================================== */
+.players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 2rem;
+}
+
+.player {
+  border: 1px solid var(--rule);
+  padding: 1.25rem;
+  background: var(--paper);
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.player:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(28, 27, 24, 0.06);
+}
+
+.player-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.player-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.player-name {
+  font-family: 'Fraunces', serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.player-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 0.1rem;
+}
+
+.player-model {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  margin-bottom: 0.6rem;
+  line-height: 1.5;
+}
+
+.player-strengths {
+  font-size: 0.82rem;
+  color: var(--ink);
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--rule);
+  line-height: 1.5;
+}
+
+.player-strengths b {
+  font-weight: 600;
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  margin-bottom: 0.3rem;
+}
+
+/* ======================================================
+   DIAGRAMS
+   ====================================================== */
+.diagram {
+  background: var(--paper-deep);
+  border: 1px solid var(--rule);
+  padding: 2rem 1.5rem;
+  margin: 1.5rem 0;
+  overflow-x: auto;
+  position: relative;
+}
+
+.diagram::before {
+  content: attr(data-label);
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.diagram svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.ascii-flow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--ink);
+  white-space: pre;
+  overflow-x: auto;
+  padding: 0.5rem 0;
+}
+
+/* ======================================================
+   FAILURE MODE CARDS
+   ====================================================== */
+.fail-card {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  padding: 1.5rem 1.5rem 1.25rem;
+  margin: 1.25rem 0;
+  position: relative;
+}
+
+.fail-card::before {
+  content: attr(data-n);
+  position: absolute;
+  top: -0.55rem;
+  left: 1.25rem;
+  background: var(--paper);
+  color: var(--accent);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  padding: 0 0.5rem;
+  letter-spacing: 0.18em;
+  font-weight: 600;
+}
+
+.fail-card h4 {
+  font-family: 'Fraunces', serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+  margin-bottom: 0.8rem;
+  font-variation-settings: "opsz" 36, "SOFT" 30;
+  color: var(--ink);
+}
+
+.fail-row {
+  display: grid;
+  grid-template-columns: 7ch 1fr;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px dashed var(--rule-soft);
+  align-items: baseline;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.fail-row:first-of-type { border-top: 1px solid var(--rule); margin-top: 0.6rem; }
+
+.fail-row .label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  font-weight: 600;
+  padding-top: 0.15rem;
+}
+
+.fail-row .val { color: var(--ink); }
+
+/* ======================================================
+   CALLOUTS
+   ====================================================== */
+.callout {
+  background: var(--callout);
+  border-left: 3px solid var(--accent);
+  padding: 1.25rem 1.5rem;
+  margin: 1.5rem 0;
+  position: relative;
+}
+
+.callout-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.callout p:last-child { margin-bottom: 0; }
+
+.callout.dark {
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-left-color: var(--accent-soft);
+}
+.callout.dark p { color: var(--code-ink); }
+.callout.dark .callout-title { color: var(--accent-soft); }
+
+/* ======================================================
+   RELIABILITY GRID
+   ====================================================== */
+.reliability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.9rem;
+  margin: 1.5rem 0;
+}
+
+.reliability-grid .r-cell {
+  border: 1px solid var(--rule);
+  padding: 1rem 1.2rem;
+  background: var(--paper);
+  font-size: 0.92rem;
+  transition: all 0.2s ease;
+}
+
+.reliability-grid .r-cell:hover {
+  border-color: var(--accent);
+  background: var(--paper-deep);
+}
+
+.r-cell strong {
+  display: block;
+  font-family: 'Fraunces', serif;
+  font-size: 1.05rem;
+  font-weight: 500;
+  margin-bottom: 0.35rem;
+  color: var(--ink);
+}
+
+.r-cell small {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+  display: block;
+  font-weight: 600;
+}
+
+/* ======================================================
+   STRATEGY TABLE
+   ====================================================== */
+.strat {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) 1fr;
+  gap: 1.5rem 2rem;
+  margin: 1.25rem 0;
+  padding: 1rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.strat:last-of-type { border-bottom: 1px solid var(--rule); }
+
+.strat-name {
+  font-family: 'Fraunces', serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: var(--ink);
+  font-variation-settings: "opsz" 36, "SOFT" 30;
+}
+
+.strat-name small {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 0.3rem;
+  font-weight: 600;
+}
+
+.strat-detail p {
+  font-size: 0.93rem;
+  margin-bottom: 0.45rem;
+  line-height: 1.55;
+}
+
+.strat-detail p b {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  font-weight: 600;
+  margin-right: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .strat { grid-template-columns: 1fr; gap: 0.6rem; }
+}
+
+/* ======================================================
+   USE CASES
+   ====================================================== */
+.usecases {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.usecase {
+  border: 1px solid var(--rule);
+  padding: 1.25rem 1.5rem;
+  background: var(--paper);
+}
+
+.usecase-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.usecase-head .icon {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: var(--paper-deep);
+  padding: 0.2rem 0.5rem;
+  border-radius: 3px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.usecase-head h4 {
+  font-family: 'Fraunces', serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+  font-variation-settings: "opsz" 36, "SOFT" 30;
+  margin: 0;
+}
+
+.usecase dl {
+  display: grid;
+  grid-template-columns: 8ch 1fr;
+  gap: 0.5rem 1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.usecase dt {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  font-weight: 600;
+  padding-top: 0.15rem;
+}
+
+.usecase dd { color: var(--ink); }
+
+/* ======================================================
+   CLOSING
+   ====================================================== */
+.closing {
+  margin-top: 4rem;
+  padding-top: 3rem;
+  border-top: 2px solid var(--ink);
+  text-align: left;
+  position: relative;
+}
+
+.closing::before {
+  content: "§";
+  position: absolute;
+  top: -1.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Fraunces', serif;
+  font-size: 1.8rem;
+  background: var(--paper);
+  color: var(--accent);
+  padding: 0 1rem;
+  font-style: italic;
+  font-weight: 300;
+}
+
+.pull-quote {
+  font-family: 'Fraunces', serif;
+  font-weight: 300;
+  font-style: italic;
+  font-size: clamp(1.4rem, 3vw, 1.75rem);
+  line-height: 1.35;
+  color: var(--ink);
+  margin: 2rem 0;
+  padding: 0 1rem;
+  font-variation-settings: "opsz" 96, "SOFT" 60;
+  letter-spacing: -0.01em;
+}
+
+.pull-quote::before {
+  content: "“";
+  font-family: 'Fraunces', serif;
+  font-size: 3.5rem;
+  color: var(--accent);
+  float: left;
+  line-height: 0.9;
+  margin-right: 0.5rem;
+  font-weight: 300;
+}
+
+/* ======================================================
+   FOOTER
+   ====================================================== */
+.footer {
+  margin-top: 5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--rule);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.05em;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.footer a { color: var(--ink-muted); border: none; }
+.footer a:hover { color: var(--accent); }
+
+/* ======================================================
+   CONTROLS
+   ====================================================== */
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin: 0 0 1rem;
+}
+
+.ctrl-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  color: var(--ink-muted);
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-weight: 500;
+}
+
+.ctrl-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--paper-deep);
+}
+
+/* ======================================================
+   RESPONSIVE
+   ====================================================== */
+@media (max-width: 640px) {
+  summary { grid-template-columns: auto 1fr auto; gap: 0.75rem; }
+  .sec-title { font-size: 1.35rem; }
+  .timeline::before { left: 6ch; }
+  .t-event { grid-template-columns: 6ch 1fr; gap: 1rem; }
+  .fail-row { grid-template-columns: 1fr; gap: 0.25rem; }
+  .fail-row .label { padding-top: 0; }
+  .usecase dl { grid-template-columns: 1fr; gap: 0.1rem 0; }
+  .usecase dt { padding-top: 0.5rem; }
+}
+
+/* Print / screenshot niceties */
+@media print {
+  body { background: white; }
+  details { page-break-inside: avoid; }
+  details:not([open]) .sec-body { display: block !important; }
+  .controls { display: none; }
+}
+
+/* ======================================================
+   SECTION-PAGE ROUTING (single-page, hash-based)
+   ====================================================== */
+body.mode-section .index-view { display: none; }
+body.mode-index   .section-shell { display: none; }
+
+.section-shell { margin-top: 0; }
+
+.compact-mast {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-bottom: 1.25rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--rule);
+}
+.compact-mast .mast-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.compact-mast .mast-title a { color: var(--ink); border: none; }
+.compact-mast .mast-title a:hover { color: var(--accent); background: transparent; }
+.compact-mast .mast-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.page-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.25rem 0;
+  margin: 0 0 1.5rem;
+  border-bottom: 1px solid var(--rule);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.page-nav.bottom {
+  border-top: 1px solid var(--rule);
+  border-bottom: none;
+  margin: 2.5rem 0 0;
+}
+.page-nav a, .page-nav button {
+  color: var(--ink-muted);
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.page-nav a:hover, .page-nav button:hover {
+  color: var(--accent);
+  background: transparent;
+}
+.page-nav .nav-label { color: var(--ink-soft); font-size: 0.65rem; }
+.page-nav .nav-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-weight: 450;
+}
+.page-nav .nav-prev  { text-align: left;  align-items: flex-start; }
+.page-nav .nav-next  { text-align: right; align-items: flex-end; }
+.page-nav .nav-index {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0 0.75rem;
+  text-align: center;
+  letter-spacing: 0.15em;
+}
+.page-nav .nav-placeholder { content: ""; }
+
+/* In section mode only one details shows, and arrow/collapse chrome is muted */
+body.mode-section details.active { border-top: none; padding-top: 0.5rem; }
+body.mode-section details:not(.active) { display: none; }
+body.mode-section details.active summary { pointer-events: none; }
+body.mode-section details.active .sec-arrow { display: none; }
+
+/* Subtle page-transition feel when switching sections */
+body.mode-section details.active .sec-body > *,
+body.mode-section details.active > summary {
+  animation: sectionFade 0.35s ease-out backwards;
+}
+@keyframes sectionFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .page-nav { grid-template-columns: 1fr 1fr; row-gap: 1rem; }
+  .page-nav .nav-index { grid-column: 1 / -1; order: -1; }
+}
+</style>
+</head>
+
+<body class="mode-index">
+
+<div class="wrap">
+
+  <!-- ================== INDEX VIEW (hero + TOC) ================== -->
+  <div class="index-view">
+
+  <!-- ===== MASTHEAD ===== -->
+  <header class="masthead">
+    <div class="eyebrow">Field Notes · Vol. 01 · Large Language Models</div>
+    <h1>A Practical Dashboard for LLMs</h1>
+    <p class="hero-subtitle">
+      How they actually work, why they fail, and how to build reliable systems around them. Built for the operators, not the theorists.
+    </p>
+    <div class="byline">
+      <span>Read time · ~14 min</span>
+      <span>Last updated · Apr 2026</span>
+    </div>
+  </header>
+
+  <!-- ===== TOC ===== -->
+  <nav class="toc">
+    <div class="toc-title">Contents</div>
+    <ol>
+      <li><a href="#s1">Landscape &amp; Evolution</a></li>
+      <li><a href="#s2">How LLMs Actually Work</a></li>
+      <li><a href="#s3">Failure Modes &amp; Why They Happen</a></li>
+      <li><a href="#s4">Prompting as System Design</a></li>
+      <li><a href="#s5">Prompting Strategies</a></li>
+      <li><a href="#s6">Use Cases Across Functions</a></li>
+      <li><a href="#s7">How to Think About LLMs</a></li>
+    </ol>
+  </nav>
+
+  </div><!-- /.index-view -->
+
+  <!-- ================== SECTION VIEW (one at a time) ================== -->
+  <div class="section-shell">
+    <header class="compact-mast">
+      <div class="mast-title"><a href="#" data-home>A Practical Dashboard for LLMs</a></div>
+      <div class="mast-meta" id="mast-counter">Field Notes · Vol. 01</div>
+    </header>
+    <nav class="page-nav top" id="nav-top"></nav>
+
+  <!-- ===== SECTION 1 ===== -->
+  <details open id="s1">
+    <summary>
+      <span class="sec-num">01</span>
+      <span class="sec-title">Landscape &amp; Evolution · from rules to reasoning</span>
+      <span class="sec-arrow">▼</span>
+    </summary>
+    <div class="sec-body">
+
+      <p class="lede">
+        The field moved through four distinct phases in the last 70 years. Each one failed at the same thing (generalization) until transformers showed up and quietly changed what was computationally possible.
+      </p>
+
+      <div class="sub-label">A brief, useful history</div>
+
+      <div class="timeline">
+        <div class="t-event">
+          <div class="t-year">1950s–90s</div>
+          <div class="t-body">
+            <strong>Rule-based systems</strong>
+            <span>ELIZA, expert systems, handcrafted grammars. If you can write the rule, it works. You usually can't.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">1990s–00s</div>
+          <div class="t-body">
+            <strong>Statistical NLP</strong>
+            <span>N-grams, hidden Markov models. The field figured out you could learn from data rather than program every case.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">2013</div>
+          <div class="t-body">
+            <strong>Word embeddings (word2vec)</strong>
+            <span>Words become vectors. Meaning becomes geometry. The phrase "king − man + woman = queen" starts working.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">2014–16</div>
+          <div class="t-body">
+            <strong>Sequence models (LSTMs, seq2seq)</strong>
+            <span>Neural nets that read and write sequences. Machine translation gets good. Still slow, still forgetful.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">2017</div>
+          <div class="t-body">
+            <strong>"Attention Is All You Need"</strong>
+            <span>Google introduces the transformer. The paper that quietly started the current era.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">2018–20</div>
+          <div class="t-body">
+            <strong>BERT, GPT-1, GPT-2, GPT-3</strong>
+            <span>Scale works. Pretrain on everything, fine-tune on little. GPT-3 makes it clear: bigger is smarter.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">Nov 2022</div>
+          <div class="t-body">
+            <strong>ChatGPT</strong>
+            <span>Not a research moment. A product moment. 100M users in two months. The world gets a chat interface to a language model.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">2023–24</div>
+          <div class="t-body">
+            <strong>The platform era</strong>
+            <span>GPT-4, Claude, Gemini, Llama. Multimodality, long context, tool use, agents. RAG becomes standard practice.</span>
+          </div>
+        </div>
+        <div class="t-event">
+          <div class="t-year">2024–26</div>
+          <div class="t-body">
+            <strong>Reasoning &amp; agents</strong>
+            <span>Models that "think before speaking" (o-series, Claude with extended thinking). Agentic systems that plan, call tools, and recover from errors.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-label">Why transformers changed everything</div>
+      <p>
+        Before transformers, models read text sequentially, word by word. This meant two things. First, they were slow: you couldn't parallelize training across GPUs effectively. Second, they forgot. A word at the start of a paragraph had very little influence on a word at the end.
+      </p>
+      <p>
+        The transformer's trick is <strong>attention</strong>. Every token looks at every other token simultaneously, and the model learns which ones matter. This made training parallelizable (faster and bigger), and it let the model handle long dependencies (more context). Combined with scaling laws (the discovery that bigger models + more data + more compute reliably produces better performance), the whole field took off.
+      </p>
+      <p>
+        In operator terms: transformers unlocked <em>scale</em>, and scale unlocked <em>emergence</em>. Capabilities like translation, summarization, and code generation weren't programmed in. They appeared as side effects of "just predict the next word, really well, on a lot of text."
+      </p>
+
+      <div class="sub-label">Current ecosystem · the five that matter</div>
+
+      <div class="players">
+        <div class="player">
+          <div class="player-header">
+            <svg class="player-logo" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="7" fill="#10A37F"/>
+              <path d="M20.5 11.5c.8-.8.8-2 0-2.8-.8-.8-2-.8-2.8 0L16 10.4l-1.7-1.7c-.8-.8-2-.8-2.8 0-.8.8-.8 2 0 2.8l1.7 1.7-1.7 1.7c-.8.8-.8 2 0 2.8.8.8 2 .8 2.8 0l1.7-1.7 1.7 1.7c.8.8 2 .8 2.8 0 .8-.8.8-2 0-2.8L18.8 13l1.7-1.5z" fill="white"/>
+            </svg>
+            <div>
+              <div class="player-name">OpenAI</div>
+              <div class="player-tag">GPT-5 · o-series</div>
+            </div>
+          </div>
+          <div class="player-model">First mover with ChatGPT. Strong reasoning models (o3, o4) for hard problems. Deep developer platform, big enterprise push.</div>
+          <div class="player-strengths">
+            <b>Strengths</b>
+            Coding, advanced reasoning, ecosystem breadth, enterprise sales motion.
+          </div>
+        </div>
+
+        <div class="player">
+          <div class="player-header">
+            <svg class="player-logo" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="7" fill="#CC785C"/>
+              <path d="M11 10h3l4 12h-2.5l-.8-2.5h-4.4L9.5 22H7l4-12zm1 3l-1.6 4.8h3.2L12 13z" fill="white"/>
+              <path d="M21.5 10H24l-4 12h-2.5l4-12z" fill="white"/>
+            </svg>
+            <div>
+              <div class="player-name">Anthropic</div>
+              <div class="player-tag">Claude Opus 4.x · Sonnet</div>
+            </div>
+          </div>
+          <div class="player-model">Research-first lab focused on safety and alignment. Claude leads on long-context, nuanced writing, and agentic coding workloads.</div>
+          <div class="player-strengths">
+            <b>Strengths</b>
+            Long context, code, honest/calibrated answers, Constitutional AI approach.
+          </div>
+        </div>
+
+        <div class="player">
+          <div class="player-header">
+            <svg class="player-logo" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="7" fill="#4285F4"/>
+              <path d="M16 8l2.4 5.6L24 16l-5.6 2.4L16 24l-2.4-5.6L8 16l5.6-2.4L16 8z" fill="white"/>
+            </svg>
+            <div>
+              <div class="player-name">Google DeepMind</div>
+              <div class="player-tag">Gemini 2.x</div>
+            </div>
+          </div>
+          <div class="player-model">Natively multimodal. Huge context windows. Tightly integrated into Workspace, Search, Android. Strongest distribution of any lab.</div>
+          <div class="player-strengths">
+            <b>Strengths</b>
+            Multimodal, context length, distribution via Google products, research depth.
+          </div>
+        </div>
+
+        <div class="player">
+          <div class="player-header">
+            <svg class="player-logo" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="7" fill="#0866FF"/>
+              <path d="M11 22l2.5-8-3-2h4l2 6 2.5-6h3l-3.5 10h-2.5l-2-6.5L12 22h-1z" fill="white"/>
+            </svg>
+            <div>
+              <div class="player-name">Meta</div>
+              <div class="player-tag">Llama (open weights)</div>
+            </div>
+          </div>
+          <div class="player-model">Bets on open models. Llama is the default for self-hosted / fine-tuned deployments. Changed the economics of AI dramatically.</div>
+          <div class="player-strengths">
+            <b>Strengths</b>
+            Open weights, self-hosting, customization, enormous ecosystem.
+          </div>
+        </div>
+
+        <div class="player">
+          <div class="player-header">
+            <svg class="player-logo" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="7" fill="#111111"/>
+              <path d="M11 10l4 6-4 6h2.5l2.75-4.1L19 22h2.5l-4-6 4-6H19l-2.75 4.1L13.5 10H11z" fill="white"/>
+            </svg>
+            <div>
+              <div class="player-name">xAI</div>
+              <div class="player-tag">Grok</div>
+            </div>
+          </div>
+          <div class="player-model">Real-time data via X integration. Fast training, provocative branding. Catching up on benchmarks quickly with massive GPU investments.</div>
+          <div class="player-strengths">
+            <b>Strengths</b>
+            Real-time info, speed of iteration, differentiated personality.
+          </div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <div class="callout-title">Operator's note</div>
+        <p>There is no single "best" model. There is the best model <em>for a specific task at a specific price point under specific latency constraints</em>. Production systems route across multiple models. Treat model choice as a design decision, not a loyalty decision.</p>
+      </div>
+
+    </div>
+  </details>
+
+  <!-- ===== SECTION 2 ===== -->
+  <details open id="s2">
+    <summary>
+      <span class="sec-num">02</span>
+      <span class="sec-title">How LLMs Actually Work · explained simply</span>
+      <span class="sec-arrow">▼</span>
+    </summary>
+    <div class="sec-body">
+
+      <p class="lede">
+        Everything an LLM does reduces to one operation: given a sequence of tokens, guess the next one. That's the entire magic trick. Writing, reasoning, coding, translation: all of it emerges from this one primitive, applied at enormous scale.
+      </p>
+
+      <div class="sub-label">Tokens · the atoms</div>
+      <p>
+        LLMs don't read words. They read <strong>tokens</strong>, which are sub-word pieces. The word "unbelievable" might become three tokens: <code>un</code>, <code>believ</code>, <code>able</code>. Each token has an ID, a number. The model only ever sees numbers. The text you see is translated to numbers on the way in, and back to text on the way out.
+      </p>
+      <p>
+        A rough rule: <strong>1 token ≈ 0.75 words</strong> in English. So 1,000 tokens is about 750 words. Pricing, context limits, and latency are all measured in tokens. It's the unit of everything.
+      </p>
+
+      <div class="sub-label">Next-token prediction · the whole trick</div>
+      <p>
+        The model is handed a sequence of tokens. Its job is to output a probability over every possible next token in its vocabulary (typically 50,000 to 200,000 options). Pick one. Append it. Repeat.
+      </p>
+
+      <div class="diagram" data-label="Next-token prediction">
+<pre class="ascii-flow">
+  input:  "The capital of France is"
+                │
+                ▼
+       ┌────────────────┐
+       │  Transformer   │
+       │    ~billions   │
+       │   of params    │
+       └────────┬───────┘
+                │
+                ▼
+     Probability distribution
+     ──────────────────────────
+        Paris   ████████ 0.87
+        Lyon    ▌        0.04
+        the     ▌        0.02
+        a       ▌        0.01
+        ... (50k+ other tokens)
+                │
+                ▼
+  sampled next token: "Paris"
+</pre>
+      </div>
+
+      <p>
+        Temperature controls how "confident" the sampling is. Temperature 0 means <em>always pick the most likely token</em> (deterministic). Temperature 1.0+ means sample from the distribution (creative, more variance). That single knob is the difference between "reliable classifier" and "creative writer."
+      </p>
+
+      <div class="sub-label">Training · the shortest version</div>
+      <ul class="clean-list">
+        <li><strong>Pretraining.</strong> Feed the model trillions of tokens from the internet, books, code. Task: predict the next token. It learns grammar, facts, reasoning patterns, styles, all as a side effect.</li>
+        <li><strong>Post-training (RLHF / RLAIF).</strong> Humans (or other models) rank outputs. The model learns to prefer helpful, harmless, honest responses over reckless or rude ones.</li>
+        <li><strong>Fine-tuning.</strong> Optional. Further train on a narrow task-specific dataset: customer support conversations, legal contracts, a specific tone of voice.</li>
+      </ul>
+
+      <div class="sub-label">Context window · the working memory</div>
+      <p>
+        The context window is everything the model can "see" at once: your system prompt, your message, any documents you passed in, prior turns of the conversation, and the response it's generating. Modern models range from 8K tokens (early models) to 1M+ tokens (Gemini, Claude).
+      </p>
+      <p>
+        Big context windows are not free memory. Attention cost grows roughly with context size. Models also suffer from <em>lost-in-the-middle</em>: information buried deep inside long contexts gets less attention than content at the start and end. So passing in your entire codebase doesn't mean the model actually uses all of it.
+      </p>
+
+      <div class="sub-label">Embeddings · meaning in numbers</div>
+      <p>
+        An embedding is a vector: a list of numbers, typically 768 to 3,072 dimensions, representing the meaning of a chunk of text. Text that means similar things ends up with similar vectors. "Dog" and "puppy" are close. "Dog" and "financial quarter" are far.
+      </p>
+      <p>
+        This lets you <strong>search by meaning instead of keywords</strong>. Ask "how do I cancel my subscription?" and the system can retrieve the help article titled "Managing billing and ending your plan" even though none of those words match exactly. That's how modern RAG works.
+      </p>
+
+      <div class="diagram" data-label="Embedding &amp; retrieval flow">
+        <svg viewBox="0 0 780 340" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,0 L10,5 L0,10 Z" fill="#9D3D1C"/>
+            </marker>
+            <pattern id="dots" x="0" y="0" width="4" height="4" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="0.5" fill="#504C44" opacity="0.3"/>
+            </pattern>
+          </defs>
+
+          <!-- Step 1: Raw text -->
+          <g transform="translate(30,60)">
+            <rect width="120" height="70" fill="#F5F1EA" stroke="#1C1B18" stroke-width="1.2" rx="3"/>
+            <text x="60" y="26" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#9D3D1C" font-weight="600" letter-spacing="1">STEP 1</text>
+            <text x="60" y="45" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#1C1B18" font-weight="500">Raw text</text>
+            <text x="60" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#504C44">"How to reset"</text>
+          </g>
+
+          <path d="M155,95 L195,95" stroke="#9D3D1C" stroke-width="1.2" marker-end="url(#arr)" fill="none"/>
+
+          <!-- Step 2: Embed -->
+          <g transform="translate(200,60)">
+            <rect width="130" height="70" fill="#F5F1EA" stroke="#1C1B18" stroke-width="1.2" rx="3"/>
+            <text x="65" y="26" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#9D3D1C" font-weight="600" letter-spacing="1">STEP 2</text>
+            <text x="65" y="45" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#1C1B18" font-weight="500">Embedding model</text>
+            <text x="65" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#504C44">text → vector</text>
+          </g>
+
+          <path d="M335,95 L375,95" stroke="#9D3D1C" stroke-width="1.2" marker-end="url(#arr)" fill="none"/>
+
+          <!-- Step 3: Vector -->
+          <g transform="translate(380,55)">
+            <rect width="145" height="80" fill="#F5F1EA" stroke="#1C1B18" stroke-width="1.2" rx="3"/>
+            <text x="72" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#9D3D1C" font-weight="600" letter-spacing="1">STEP 3</text>
+            <text x="72" y="43" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#1C1B18" font-weight="500">Vector</text>
+            <text x="72" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#504C44">[0.12, -0.45, 0.83,</text>
+            <text x="72" y="72" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#504C44">0.21, ...×1536]</text>
+          </g>
+
+          <path d="M530,95 L570,95" stroke="#9D3D1C" stroke-width="1.2" marker-end="url(#arr)" fill="none"/>
+
+          <!-- Step 4: Vector DB -->
+          <g transform="translate(575,45)">
+            <rect width="175" height="100" fill="url(#dots)" stroke="#1C1B18" stroke-width="1.2" rx="3"/>
+            <rect width="175" height="100" fill="#F5F1EA" fill-opacity="0.7" stroke="none" rx="3"/>
+            <text x="88" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#9D3D1C" font-weight="600" letter-spacing="1">STEP 4</text>
+            <text x="88" y="45" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#1C1B18" font-weight="500">Vector database</text>
+            <text x="88" y="63" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#504C44">Pinecone · Weaviate</text>
+            <text x="88" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#504C44">pgvector · Qdrant</text>
+            <text x="88" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#9D3D1C" font-style="italic">(indexed, searchable)</text>
+          </g>
+
+          <!-- Retrieval arrow curving down -->
+          <path d="M662,150 Q662,190 540,210" stroke="#9D3D1C" stroke-width="1.2" marker-end="url(#arr)" fill="none" stroke-dasharray="4 3"/>
+          <text x="700" y="185" font-family="JetBrains Mono, monospace" font-size="9" fill="#9D3D1C" font-weight="600">query comes in</text>
+
+          <!-- Step 5: Similarity -->
+          <g transform="translate(390,200)">
+            <rect width="150" height="70" fill="#F5F1EA" stroke="#1C1B18" stroke-width="1.2" rx="3"/>
+            <text x="75" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#9D3D1C" font-weight="600" letter-spacing="1">STEP 5</text>
+            <text x="75" y="43" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#1C1B18" font-weight="500">Similarity search</text>
+            <text x="75" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#504C44">cosine distance · top-k</text>
+          </g>
+
+          <path d="M385,235 L345,235" stroke="#9D3D1C" stroke-width="1.2" marker-end="url(#arr)" fill="none"/>
+
+          <!-- Step 6: Relevant chunks + LLM -->
+          <g transform="translate(165,200)">
+            <rect width="175" height="70" fill="#F5F1EA" stroke="#1C1B18" stroke-width="1.2" rx="3"/>
+            <text x="87" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#9D3D1C" font-weight="600" letter-spacing="1">STEP 6</text>
+            <text x="87" y="43" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#1C1B18" font-weight="500">Retrieved chunks</text>
+            <text x="87" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#504C44">injected into prompt</text>
+          </g>
+
+          <path d="M160,235 L125,235" stroke="#9D3D1C" stroke-width="1.2" marker-end="url(#arr)" fill="none"/>
+
+          <!-- Step 7: LLM -->
+          <g transform="translate(30,200)">
+            <rect width="95" height="70" fill="#1C1B18" stroke="#1C1B18" stroke-width="1.2" rx="3"/>
+            <text x="47" y="24" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#C6562F" font-weight="600" letter-spacing="1">STEP 7</text>
+            <text x="47" y="43" text-anchor="middle" font-family="Fraunces, serif" font-size="13" fill="#F5F1EA" font-weight="500">LLM answers</text>
+            <text x="47" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#D6CFBF">grounded response</text>
+          </g>
+
+          <text x="390" y="305" text-anchor="middle" font-family="Fraunces, serif" font-size="13" font-style="italic" fill="#504C44">
+            The "R" in RAG: retrieve first, then generate. This is how LLMs access knowledge beyond their training.
+          </text>
+        </svg>
+      </div>
+
+      <p>
+        This pipeline is the backbone of RAG (Retrieval-Augmented Generation), which is the most common production pattern for LLM applications. It's also why understanding embeddings matters more than understanding transformers for most applied work.
+      </p>
+
+    </div>
+  </details>
+
+  <!-- ===== SECTION 3 (30% depth) ===== -->
+  <details open id="s3">
+    <summary>
+      <span class="sec-num">03</span>
+      <span class="sec-title">Failure Modes &amp; Why They Happen</span>
+      <span class="sec-arrow">▼</span>
+    </summary>
+    <div class="sec-body">
+
+      <p class="lede">
+        This is the section that separates people who have shipped LLM products from people who have only demoed them. Every failure mode below has a root cause that traces back to one fact: the model is a next-token predictor without a grounded model of truth.
+      </p>
+
+      <div class="sub-label">The seven failures you will encounter</div>
+
+      <!-- Failure 1 -->
+      <div class="fail-card" data-n="F.01">
+        <h4>Hallucinations</h4>
+        <div class="fail-row">
+          <span class="label">What</span>
+          <span class="val">The model generates plausible-sounding but factually wrong information, often stated with confidence.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Why</span>
+          <span class="val">The model's job is to produce a likely-sounding continuation, not a true one. When it doesn't know, it still has to output something. The most probable sequence of tokens can be completely fabricated and still "look right." No internal flag fires to say "I don't know this."</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Real</span>
+          <span class="val">A lawyer submitted a legal brief in Mata v. Avianca citing six fake cases ChatGPT invented. Full fake citations, fake quotes, fake judges. Or every developer who has had a model import a Python library that does not exist.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Fix</span>
+          <span class="val">Ground in retrieved documents (RAG). Require citations with verifiable URLs. Add explicit "if you don't know, say so" instructions. Use models with better factual calibration. For high-stakes outputs, route through a verifier model or human review.</span>
+        </div>
+      </div>
+
+      <!-- Failure 2 -->
+      <div class="fail-card" data-n="F.02">
+        <h4>Inconsistent outputs</h4>
+        <div class="fail-row">
+          <span class="label">What</span>
+          <span class="val">The same prompt produces meaningfully different answers across runs.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Why</span>
+          <span class="val">Sampling is stochastic. At temperature above 0, the model samples from a probability distribution, so output varies. Many tasks also have multiple genuinely valid answers: summarization, classification on fuzzy boundaries, open-ended writing.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Real</span>
+          <span class="val">A sentiment classifier returns "positive" on Monday and "neutral" on Tuesday for the exact same review. A content generator produces three very different blog intros in three runs, and leadership can't decide which is "correct."</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Fix</span>
+          <span class="val">Set temperature to 0 for deterministic tasks. Use structured outputs (JSON schema enforcement). Apply self-consistency by running N times and taking the majority. Monitor output drift via automated evals.</span>
+        </div>
+      </div>
+
+      <!-- Failure 3 -->
+      <div class="fail-card" data-n="F.03">
+        <h4>Overconfidence</h4>
+        <div class="fail-row">
+          <span class="label">What</span>
+          <span class="val">The model asserts incorrect information with the same tone of authority it uses for correct information.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Why</span>
+          <span class="val">Training optimizes for fluency and helpfulness, not calibration. The model doesn't maintain an internal "confidence score" for its claims. Hedging was often trained out because it frustrated early users.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Real</span>
+          <span class="val">Asking "does Python 3.14 support feature X?" and getting a detailed, confident "yes" with code examples, when Python 3.14 isn't even out yet. Or an internal knowledge assistant stating a company policy that was retired a year ago.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Fix</span>
+          <span class="val">Prompt for epistemic humility ("if you're uncertain, say so explicitly"). Ask for confidence ratings as part of the output. Pair with retrieval that forces grounding. Run critical outputs through a second model acting as a skeptic.</span>
+        </div>
+      </div>
+
+      <!-- Failure 4 -->
+      <div class="fail-card" data-n="F.04">
+        <h4>Prompt sensitivity</h4>
+        <div class="fail-row">
+          <span class="label">What</span>
+          <span class="val">Tiny, seemingly meaningless changes to a prompt produce dramatically different outputs.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Why</span>
+          <span class="val">The model is a conditional probability machine. Every word shifts the distribution over what comes next. Words that are strong signals in training data ("carefully," "step by step," "detailed") have outsized effects. Word order, punctuation, and formatting all matter.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Real</span>
+          <span class="val">Changing "summarize this" to "briefly summarize this" cuts output length by 60%. Adding "Let's think step by step" doubles response accuracy on math problems. Reordering few-shot examples changes the class distribution of a classifier.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Fix</span>
+          <span class="val">Treat prompts as versioned artifacts, like code. A/B test prompt variants on a fixed eval set. Use templates and variables instead of free-form prompts in production. Document which phrases matter and why.</span>
+        </div>
+      </div>
+
+      <!-- Failure 5 -->
+      <div class="fail-card" data-n="F.05">
+        <h4>Lack of grounding</h4>
+        <div class="fail-row">
+          <span class="label">What</span>
+          <span class="val">The model answers with no factual basis. Just pattern-matching from its training corpus.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Why</span>
+          <span class="val">Without retrieval or tool calls, the model's only knowledge is what it absorbed during training, which is stale (has a cutoff date), partial (didn't cover everything), and anonymized (no access to your internal data).</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Real</span>
+          <span class="val">Asking "what's our Q3 refund policy?" to a vanilla LLM. It confidently invents a policy that sounds plausible. Or asking about recent news and getting information from 18 months ago stated as current.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Fix</span>
+          <span class="val">RAG for internal / proprietary knowledge. Tool use (API calls, database queries, web search) for fresh data. Design the system to refuse or escalate when no source can be retrieved rather than fabricate.</span>
+        </div>
+      </div>
+
+      <!-- Failure 6 -->
+      <div class="fail-card" data-n="F.06">
+        <h4>Context loss</h4>
+        <div class="fail-row">
+          <span class="label">What</span>
+          <span class="val">The model forgets or ignores parts of long conversations or long documents, even within the advertised context window.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Why</span>
+          <span class="val">Attention is not uniform across context. The "lost in the middle" phenomenon: information at the start and end of a long context gets more attention than information in the middle. Some instructions get overridden by later content. In long chats, the model also starts to drift in style and assumptions.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Real</span>
+          <span class="val">Uploading a 100-page contract and asking a specific question. The model misses a critical clause buried on page 42. Or a long chat where the model forgot the formatting rules you set at the start 30 messages ago.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Fix</span>
+          <span class="val">Chunk + retrieve instead of dumping full documents. Repeat critical instructions near the end of the prompt. Structure prompts so the most important content is at the top and bottom of the context. Benchmark real long-context performance on <em>your</em> data, not just the advertised max.</span>
+        </div>
+      </div>
+
+      <!-- Failure 7 -->
+      <div class="fail-card" data-n="F.07">
+        <h4>Bias and alignment issues</h4>
+        <div class="fail-row">
+          <span class="label">What</span>
+          <span class="val">Outputs reflect biases present in training data, or drift from the values the system should uphold.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Why</span>
+          <span class="val">Models are trained on internet-scale text, which contains cultural, gender, racial, and ideological biases. RLHF partially corrects this but can also introduce new biases based on the annotator pool. Models also take on personas if prompted in certain ways, the "jailbreak" problem.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Real</span>
+          <span class="val">Resume screeners penalizing women's names. Loan advisors offering different products based on inferred demographics. A customer support bot being talked into recommending competitor products. Generated images defaulting to a narrow set of demographic representations.</span>
+        </div>
+        <div class="fail-row">
+          <span class="label">Fix</span>
+          <span class="val">Diverse eval sets that test for bias explicitly. Red-teaming by people with different backgrounds. System prompts with explicit value constraints. Constitutional / principle-based approaches. Human oversight on sensitive use cases. Audit outputs across demographic slices, not just aggregate accuracy.</span>
+        </div>
+      </div>
+
+      <div class="sub-label">How to make LLM outputs reliable in production</div>
+
+      <p>
+        A reliable LLM product is rarely about picking the "best" model. It's about the system you build around the model. The model is one subroutine in a larger pipeline that handles grounding, evaluation, feedback, and failure.
+      </p>
+
+      <div class="reliability-grid">
+        <div class="r-cell">
+          <small>R.01 · Grounding</small>
+          <strong>Retrieval-Augmented Generation</strong>
+          Retrieve before generating. Index your documents, let the user's query pull the relevant chunks, pass those into the prompt. Hallucinations drop dramatically because the model has something to cite.
+        </div>
+        <div class="r-cell">
+          <small>R.02 · Control</small>
+          <strong>Clear instructions &amp; constraints</strong>
+          System prompts with explicit behavior rules. Output schemas (JSON with validation). Refusal clauses for out-of-scope requests. Tool definitions with tight argument types.
+        </div>
+        <div class="r-cell">
+          <small>R.03 · Evaluation</small>
+          <strong>Golden sets &amp; rubrics</strong>
+          A fixed set of 50–500 inputs with expected outputs or scoring criteria. Run on every model or prompt change. Add LLM-as-judge with a stronger model. Your golden set is your test suite.
+        </div>
+        <div class="r-cell">
+          <small>R.04 · Oversight</small>
+          <strong>Human-in-the-loop</strong>
+          High-stakes outputs (legal, medical, financial, customer-facing) get human review, at least early in deployment. Build the review UI as a first-class surface, not an afterthought.
+        </div>
+        <div class="r-cell">
+          <small>R.05 · Learning</small>
+          <strong>Iterative feedback loops</strong>
+          Collect thumbs up/down, edits, corrections, abandoned sessions. Feed these signals into prompt updates, retrieval improvements, or fine-tuning. Close the loop between usage and iteration.
+        </div>
+        <div class="r-cell">
+          <small>R.06 · Routing</small>
+          <strong>Model selection &amp; routing</strong>
+          Don't use one model for everything. Route easy classification to small fast models, complex reasoning to flagship models, code to specialist coders. Cost and latency drop; quality rises where it matters.
+        </div>
+        <div class="r-cell">
+          <small>R.07 · Observability</small>
+          <strong>Logging &amp; monitoring</strong>
+          Log every prompt, response, token count, latency, cost, and user signal. Build dashboards. Alert on regressions (accuracy drops, latency spikes, refusal rate shifts). You cannot fix what you cannot see.
+        </div>
+      </div>
+
+      <div class="callout dark">
+        <div class="callout-title">Pattern to remember</div>
+        <p>Every failure mode above has the same structural fix: <em>add structure around the model</em>. Retrieval adds factual grounding. Schemas add output control. Evals add observability. Humans add judgment. The model is a component. The product is a system.</p>
+      </div>
+
+    </div>
+  </details>
+
+  <!-- ===== SECTION 4 ===== -->
+  <details open id="s4">
+    <summary>
+      <span class="sec-num">04</span>
+      <span class="sec-title">Prompting as System Design</span>
+      <span class="sec-arrow">▼</span>
+    </summary>
+    <div class="sec-body">
+
+      <p class="lede">
+        Treat a prompt the way you'd treat an API spec. You are specifying: the role, the inputs, the allowed operations, the output format, and the success criteria. The better the spec, the less ambiguity the model has to resolve on its own.
+      </p>
+
+      <div class="sub-label">Why prompts matter · mechanically</div>
+      <p>
+        Every word in a prompt changes the conditional probability distribution over what the model outputs next. Ambiguous prompts leave the distribution wide. You get high-variance, generic-sounding answers. Specific prompts narrow the distribution. You get focused, predictable answers.
+      </p>
+      <p>
+        Said differently: the model is already going to pick the most probable next tokens. Your job is to make sure the "most probable" tokens happen to be the ones you want.
+      </p>
+
+      <div class="sub-label">How the model interprets instructions</div>
+      <p>
+        The model has no theory of mind. It doesn't "understand" your goal. What it does is pattern-match the structure of your prompt against structures it has seen during training. A prompt that looks like a well-formed task gets a well-formed answer. A prompt that looks like a vague chat gets a vague chat reply.
+      </p>
+
+      <div class="sub-label">Best practices, by priority</div>
+
+      <ul class="clean-list">
+        <li><strong>Be explicit.</strong> State what you want, what you don't want, and what the boundaries are. "Write a 3-sentence summary focused on financial outcomes. Do not include background context." beats "summarize this."</li>
+        <li><strong>Provide structure.</strong> Use tags, headers, or numbered sections to separate instruction, input data, and output specification. Models handle structured prompts far better than free-form ones.</li>
+        <li><strong>Define success criteria.</strong> Tell the model what a good output looks like. "A good answer cites specific numbers from the text, stays under 100 words, and ends with a clear recommendation."</li>
+        <li><strong>Use examples (few-shot).</strong> If you can't easily describe what you want, show it. Two to five examples is usually the sweet spot.</li>
+        <li><strong>Control tone and format.</strong> Specify voice (formal, casual, technical). Specify format (JSON, markdown, plain prose). Specify length. Specify forbidden elements (no em dashes, no emoji, no sycophancy).</li>
+        <li><strong>Give it a role when relevant.</strong> "You are a senior clinical pharmacist reviewing a medication list" activates a whole pattern of careful, technical, safety-oriented output.</li>
+        <li><strong>Iterate with evals, not vibes.</strong> Change one thing. Re-run your eval set. Keep what improves; revert what doesn't. Prompting without measurement is astrology.</li>
+      </ul>
+
+      <div class="callout">
+        <div class="callout-title">The simplest good-prompt template</div>
+        <p>
+          <strong>Role.</strong> Who is the model pretending to be?<br>
+          <strong>Task.</strong> What is it doing?<br>
+          <strong>Context.</strong> What data or background matters?<br>
+          <strong>Constraints.</strong> What must it not do?<br>
+          <strong>Output format.</strong> What should the result look like?<br>
+          <strong>Examples.</strong> (Optional but powerful.)
+        </p>
+      </div>
+
+    </div>
+  </details>
+
+  <!-- ===== SECTION 5 ===== -->
+  <details open id="s5">
+    <summary>
+      <span class="sec-num">05</span>
+      <span class="sec-title">Prompting Strategies &amp; When to Use Them</span>
+      <span class="sec-arrow">▼</span>
+    </summary>
+    <div class="sec-body">
+
+      <p class="lede">
+        These strategies are not a ranked list. They're tools. Different tasks need different tools. The skill is recognizing which one this problem calls for.
+      </p>
+
+      <div class="strat">
+        <div class="strat-name">Zero-shot<small>S.01</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Just ask. No examples, no scaffolding. "Classify this review as positive, negative, or neutral."</p>
+          <p><b>When</b>Simple, well-known tasks the model has seen thousands of variations of in training.</p>
+          <p><b>Why</b>It's the cheapest, fastest option. If it works, stop. Don't add complexity you don't need.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Few-shot<small>S.02</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Show 2–5 input/output examples before the real input. The model learns the pattern in-context.</p>
+          <p><b>When</b>The task has a specific format, tone, or judgment call the model needs to imitate. Custom classification schemes. Style-matching.</p>
+          <p><b>Why</b>LLMs are in-context learners. Examples anchor the distribution far more efficiently than long prose instructions.</p>
+          <p><b>Watch out</b>Order of examples matters. Balance the classes (don't show 4 positives and 1 negative). Last example has extra weight.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Chain-of-thought<small>S.03</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Prompt the model to reason step by step before answering. Either with the phrase "Let's think step by step" or by showing a worked example.</p>
+          <p><b>When</b>Multi-step reasoning: math, logic, planning, complex extraction.</p>
+          <p><b>Why</b>The model's thinking happens inside the output tokens. More output tokens = more computation spent on the problem. You're literally giving it more room to think.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Role / persona<small>S.04</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>"You are an experienced X…" Cast the model in a specific professional identity.</p>
+          <p><b>When</b>You want a specific disciplinary lens: legal, medical, editorial, technical. When tone and depth must match a role.</p>
+          <p><b>Why</b>Activates a region of the model's learned representations associated with that role. Outputs shift toward the vocabulary, caution level, and conventions of that profession.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Instruction + constraints<small>S.05</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Explicit do's and don'ts. Output schemas. Refusal clauses. "Respond only in JSON. Do not include explanatory prose."</p>
+          <p><b>When</b>Production systems, structured outputs, anywhere downstream code parses the result.</p>
+          <p><b>Why</b>Cuts variance. Makes outputs parseable by regular code. Protects against jailbreaks and scope creep.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Step-by-step decomposition<small>S.06</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Break a large task into sub-tasks. Prompt for each separately. Compose the results.</p>
+          <p><b>When</b>Complex pipelines: analyze → categorize → summarize → recommend. When a single monolithic prompt produces a confused, shallow answer.</p>
+          <p><b>Why</b>Each sub-task is easier to specify and easier to evaluate. You can fix a failing stage without breaking the rest.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Self-critique / reflection<small>S.07</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>After generating, ask the model (or a second model) to review the output against the success criteria and revise.</p>
+          <p><b>When</b>Quality matters more than speed. When errors have real cost. When you have budget for two model calls instead of one.</p>
+          <p><b>Why</b>The "reviewer" pass catches errors the "writer" pass missed. It's the model equivalent of reading your draft before hitting send.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Tree-of-thought<small>S.08</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Explore multiple reasoning branches in parallel. Evaluate each. Pick the best or merge.</p>
+          <p><b>When</b>Problems with multiple plausible paths where the right path isn't obvious upfront. Puzzles, planning, creative ideation.</p>
+          <p><b>Why</b>Guards against committing to a bad reasoning path too early. The cost is higher compute and more prompt design.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">Self-consistency<small>S.09</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Run the same prompt N times at non-zero temperature. Take the majority answer.</p>
+          <p><b>When</b>Quantitative or categorical tasks where you can vote over outputs. Gives a cheap reliability boost.</p>
+          <p><b>Why</b>The model converges on the correct answer more often than any single wrong answer. Ensemble over runs.</p>
+          <p><b>Watch out</b>Majority bias. If the training data is skewed, so is the consensus.</p>
+        </div>
+      </div>
+
+      <div class="strat">
+        <div class="strat-name">ReAct (Reason + Act)<small>S.10</small></div>
+        <div class="strat-detail">
+          <p><b>What</b>Interleave reasoning steps with tool calls. The model thinks, acts (calls an API or search), observes the result, and reasons again.</p>
+          <p><b>When</b>Agents, research tasks, anything that requires real-world information or computation the model doesn't have.</p>
+          <p><b>Why</b>This is the foundation of modern agentic systems. It turns the LLM from a text-completion engine into something that can get things done.</p>
+        </div>
+      </div>
+
+      <div class="callout">
+        <div class="callout-title">Why better prompts produce better outputs</div>
+        <p>The model generates tokens by picking from a probability distribution. Ambiguous prompts leave that distribution wide, so anything could come out. Clear prompts narrow it, and the model converges on what you actually want. Prompting is the practice of <em>shaping the distribution</em> in your favor.</p>
+      </div>
+
+    </div>
+  </details>
+
+  <!-- ===== SECTION 6 ===== -->
+  <details open id="s6">
+    <summary>
+      <span class="sec-num">06</span>
+      <span class="sec-title">Use Cases Across Functions</span>
+      <span class="sec-arrow">▼</span>
+    </summary>
+    <div class="sec-body">
+
+      <p class="lede">
+        Most LLM failures in the real world aren't technical. They're about picking the wrong use case the wrong use case. Some work fantastically out of the box. Others need heavy scaffolding. Knowing the difference is most of the job.
+      </p>
+
+      <div class="usecases">
+
+        <div class="usecase">
+          <div class="usecase-head"><span class="icon">OPS</span><h4>Operations</h4></div>
+          <dl>
+            <dt>Used for</dt><dd>SOP drafting, internal knowledge search, ticket triage and routing, meeting summaries, weekly operational reports, anomaly narration from dashboards.</dd>
+            <dt>Works</dt><dd>Summarization, classification, tone normalization, drafting-from-template. Anything with clear input and clear target format.</dd>
+            <dt>Fails</dt><dd>Novel judgment calls. Anything requiring the institutional context of "why we do it this way." Edge cases without documented precedent.</dd>
+            <dt>Improve</dt><dd>RAG over your internal docs. Human-in-loop for the first 90 days. Log edge cases and fold them back into the prompt or knowledge base.</dd>
+          </dl>
+        </div>
+
+        <div class="usecase">
+          <div class="usecase-head"><span class="icon">PRD</span><h4>Product Teams</h4></div>
+          <dl>
+            <dt>Used for</dt><dd>User feedback analysis, PRD and spec drafts, persona-driven simulation of feature reactions, support-ticket theming, A/B test result summaries.</dd>
+            <dt>Works</dt><dd>Extracting themes from unstructured feedback at scale. First-draft writing that a PM then sharpens. Exploratory what-if simulations.</dd>
+            <dt>Fails</dt><dd>Strategic prioritization. Decisions that depend on company politics, roadmap dependencies, or historical context the model doesn't have.</dd>
+            <dt>Improve</dt><dd>Feed in real artifacts: past PRDs, user interviews, analytics dumps. Use the LLM to compress and theme; reserve final judgment for humans.</dd>
+          </dl>
+        </div>
+
+        <div class="usecase">
+          <div class="usecase-head"><span class="icon">MKT</span><h4>Marketing</h4></div>
+          <dl>
+            <dt>Used for</dt><dd>Content variations, SEO copy, ad creative ideation, email personalization, brand voice consistency checks, press release drafts.</dd>
+            <dt>Works</dt><dd>Volume and variation. Generating 20 subject lines, ten ad angles, five headline options. A/B test inputs.</dd>
+            <dt>Fails</dt><dd>Strategic positioning. Long-form that carries brand weight. Subtle emotional register. Anything that requires genuine original insight.</dd>
+            <dt>Improve</dt><dd>Build a brand voice prompt with 5–10 gold-standard examples. Use the LLM for drafts; have a senior editor review before anything goes public.</dd>
+          </dl>
+        </div>
+
+        <div class="usecase">
+          <div class="usecase-head"><span class="icon">SLS</span><h4>Sales</h4></div>
+          <dl>
+            <dt>Used for</dt><dd>Lead enrichment, email drafting, call note summaries, objection-handling coaching, proposal drafting, CRM hygiene.</dd>
+            <dt>Works</dt><dd>Summarization of long discovery calls. Personalizing outreach at scale. Converting messy rep notes into structured CRM fields.</dd>
+            <dt>Fails</dt><dd>Actual deal judgment. Reading between the lines. Knowing when to push and when to pull back. Closing.</dd>
+            <dt>Improve</dt><dd>Feed in call transcripts + CRM context. Use the model to prep reps, not replace them. Pair automated drafts with rep review before send.</dd>
+          </dl>
+        </div>
+
+        <div class="usecase">
+          <div class="usecase-head"><span class="icon">RSH</span><h4>Research &amp; Analysis</h4></div>
+          <dl>
+            <dt>Used for</dt><dd>Literature scans, hypothesis generation, interview transcription and thematic coding, cross-document synthesis, bibliography building.</dd>
+            <dt>Works</dt><dd>Parallel reading across many sources. Surfacing themes from large unstructured corpora. Drafting literature reviews.</dd>
+            <dt>Fails</dt><dd>Claims requiring deep disciplinary expertise. Detecting subtle methodological flaws in a paper. Interpreting statistical nuance.</dd>
+            <dt>Improve</dt><dd>RAG over your source library. Require citations with page numbers. Spot-check outputs against the original documents before trusting.</dd>
+          </dl>
+        </div>
+
+        <div class="usecase">
+          <div class="usecase-head"><span class="icon">QA</span><h4>QA &amp; Testing</h4></div>
+          <dl>
+            <dt>Used for</dt><dd>Test case generation, bug report triage, flaky-test pattern detection, docs-vs-code consistency checks, edge case brainstorming.</dd>
+            <dt>Works</dt><dd>Brainstorming test cases you hadn't considered. Turning vague bug reports into structured tickets. Consistency checking across large artifacts.</dd>
+            <dt>Fails</dt><dd>Reasoning about subtle timing bugs, race conditions, or system-level interactions. Prioritizing which tests are actually worth the runtime.</dd>
+            <dt>Improve</dt><dd>Feed in specs, existing tests, and known failure modes. Use the LLM as a creative brainstorm partner, not an authority.</dd>
+          </dl>
+        </div>
+
+        <div class="usecase">
+          <div class="usecase-head"><span class="icon">DTA</span><h4>Data Annotation &amp; Validation</h4></div>
+          <dl>
+            <dt>Used for</dt><dd>Synthetic data generation, label proposals for human review, cross-annotator consistency checks, edge case generation, data quality scoring.</dd>
+            <dt>Works</dt><dd>Scaling human annotation: model pre-labels, humans verify. Generating hard negatives for training sets. Catching labeling inconsistencies.</dd>
+            <dt>Fails</dt><dd>Fully autonomous labeling on ambiguous tasks. Labeling data that requires genuine domain expertise (medical imaging, legal classification).</dd>
+            <dt>Improve</dt><dd>Treat model labels as suggestions. Human-in-loop on a sampled subset. Measure agreement rates and recalibrate when they drift.</dd>
+          </dl>
+        </div>
+
+      </div>
+
+      <div class="callout">
+        <div class="callout-title">A pattern across every function</div>
+        <p>The common thread: LLMs are brilliant first-draft engines and pattern recognizers at scale. They are poor final-judgment engines. The productive pattern is <strong>draft → human review → ship</strong>, not <strong>model → ship</strong>.</p>
+      </div>
+
+    </div>
+  </details>
+
+  <!-- ===== SECTION 7 (closing) ===== -->
+  <details open id="s7">
+    <summary>
+      <span class="sec-num">07</span>
+      <span class="sec-title">How to Think About LLMs</span>
+      <span class="sec-arrow">▼</span>
+    </summary>
+    <div class="sec-body">
+
+      <p class="lede">
+        The mental model that separates good AI work from bad AI work is small. You can hold it in one sentence.
+      </p>
+
+      <div class="pull-quote">
+        An LLM is not a magic tool. It is a probabilistic system that needs structure. The difference between average and excellent output is almost always the system you design around the model.
+      </div>
+
+      <p>
+        Everything in this dashboard folds into that idea. Hallucinations are what happens when there's no grounding. Inconsistency is what happens when there's no output control. Brittle prompts are what happens when there's no eval harness. Disappointing use cases are what happens when the model is asked to do the job without scaffolding around it.
+      </p>
+
+      <p>
+        The model is a component. A powerful one. The product is a system.
+      </p>
+
+      <div class="sub-label">Three habits that compound</div>
+
+      <ul class="clean-list">
+        <li><strong>Write prompts like specs.</strong> Role, task, context, constraints, format, examples. Version them. Treat them as code.</li>
+        <li><strong>Build evals before prompts.</strong> If you can't measure whether an output is good, you can't improve it. Golden sets are a product asset.</li>
+        <li><strong>Design for graceful failure.</strong> Models will fail. The system should notice, contain, and recover, ideally before a user is affected.</li>
+      </ul>
+
+      <p>
+        The operators who build durable AI products are the ones who internalize this early. The rest spend their time surprised by failures that were entirely predictable.
+      </p>
+
+    </div>
+  </details>
+
+    <nav class="page-nav bottom" id="nav-bottom"></nav>
+  </div><!-- /.section-shell -->
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <div>Chaitanya Kulkarni · AI Product Ops &amp; Enablement · New York</div>
+    <div>v1.0 · April 2026</div>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  const TITLES = [
+    { id: 's1', num: '01', title: 'Landscape & Evolution' },
+    { id: 's2', num: '02', title: 'How LLMs Actually Work' },
+    { id: 's3', num: '03', title: 'Failure Modes & Why They Happen' },
+    { id: 's4', num: '04', title: 'Prompting as System Design' },
+    { id: 's5', num: '05', title: 'Prompting Strategies' },
+    { id: 's6', num: '06', title: 'Use Cases Across Functions' },
+    { id: 's7', num: '07', title: 'How to Think About LLMs' },
+  ];
+
+  const body = document.body;
+  const navTop = document.getElementById('nav-top');
+  const navBot = document.getElementById('nav-bottom');
+  const counter = document.getElementById('mast-counter');
+
+  function buildNav(idx) {
+    const prev = idx > 0 ? TITLES[idx - 1] : null;
+    const next = idx < TITLES.length - 1 ? TITLES[idx + 1] : null;
+    const prevHtml = prev
+      ? `<a href="#${prev.id}" class="nav-prev"><span class="nav-label">← Prev · ${prev.num}</span><span class="nav-title">${prev.title}</span></a>`
+      : `<span class="nav-placeholder"></span>`;
+    const nextHtml = next
+      ? `<a href="#${next.id}" class="nav-next"><span class="nav-label">Next · ${next.num} →</span><span class="nav-title">${next.title}</span></a>`
+      : `<span class="nav-placeholder"></span>`;
+    return `${prevHtml}<a href="#" class="nav-index" data-home>Contents</a>${nextHtml}`;
+  }
+
+  function route() {
+    const hash = (location.hash || '').replace('#', '');
+    const idx = TITLES.findIndex(t => t.id === hash);
+
+    // Clear active states
+    document.querySelectorAll('details').forEach(d => {
+      d.classList.remove('active');
+      d.open = false;
+    });
+
+    if (idx === -1) {
+      // Index view
+      body.classList.remove('mode-section');
+      body.classList.add('mode-index');
+    } else {
+      // Section view
+      body.classList.remove('mode-index');
+      body.classList.add('mode-section');
+      const t = TITLES[idx];
+      const sec = document.getElementById(t.id);
+      if (sec) {
+        sec.classList.add('active');
+        sec.open = true;
+      }
+      const navHtml = buildNav(idx);
+      navTop.innerHTML = navHtml;
+      navBot.innerHTML = navHtml;
+      counter.textContent = `Field Notes · Vol. 01 · ${t.num}/07`;
+      document.title = `${t.num} · ${t.title} · A Practical Dashboard for LLMs`;
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  // Intercept "Contents" / home clicks
+  document.addEventListener('click', (e) => {
+    const home = e.target.closest('[data-home]');
+    if (home) {
+      e.preventDefault();
+      if (location.hash) {
+        history.pushState('', document.title, location.pathname + location.search);
+      }
+      route();
+    }
+  });
+
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+
+</body>
+</html>
